@@ -12,21 +12,48 @@ const inputState = {
   cooldownDuration: 0.15,
 };
 
+function findNearestObjectInRange(maxRange) {
+  let nearestIndex = -1;
+  let nearestDist = Infinity;
+
+  for (let i = 0; i < incomingObjects.length; i++) {
+    const obj = incomingObjects[i];
+    const dist = Math.hypot(player.x - obj.x, player.y - obj.y);
+    if (dist <= maxRange && dist < nearestDist) {
+      nearestDist = dist;
+      nearestIndex = i;
+    }
+  }
+
+  return nearestIndex;
+}
+
 function activateBeatBreaker() {
   if (!gameState.isRunning || inputState.cooldown > 0) return;
 
   inputState.cooldown = inputState.cooldownDuration;
   const distFromBeat = Math.min(beatEngine.beatProgress, 1 - beatEngine.beatProgress);
+  const isPerfect = distFromBeat <= 0.15;
+  const isGood = distFromBeat <= 0.3;
 
-  if (distFromBeat <= 0.15) {
-    setPlayerState('hit', 0.2);
-    triggerTimingFeedback('PERFECT!', '#4ade80');
-  } else if (distFromBeat <= 0.3) {
-    setPlayerState('active', 0.18);
-    triggerTimingFeedback('GOOD', '#38bdf8');
-  } else {
+  // Reject incorrect timing
+  if (!isGood) {
     setPlayerState('miss', 0.2);
     triggerTimingFeedback('MISS', '#f43f5e');
+    return;
+  }
+
+  // Destroy nearest object in range on matching beat
+  const hitRange = ARENA.playerZoneRadius + 40;
+  const targetIndex = findNearestObjectInRange(hitRange);
+
+  if (targetIndex !== -1) {
+    incomingObjects.splice(targetIndex, 1);
+    setPlayerState('hit', 0.2);
+    triggerTimingFeedback(isPerfect ? 'PERFECT!' : 'GOOD!', isPerfect ? '#4ade80' : '#38bdf8');
+  } else {
+    setPlayerState('active', 0.18);
+    triggerTimingFeedback(isPerfect ? 'ON BEAT' : 'GOOD', '#38bdf8');
   }
 }
 
@@ -166,6 +193,8 @@ function updateIncomingObjects(deltaTime) {
     const distToPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
     if (distToPlayer <= player.baseRadius) {
       incomingObjects.splice(i, 1);
+      setPlayerState('miss', 0.2);
+      triggerTimingFeedback('MISSED!', '#f43f5e');
     }
   }
 }
