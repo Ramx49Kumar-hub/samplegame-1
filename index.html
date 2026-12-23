@@ -8,8 +8,29 @@
 </head>
 <body>
   <main class="game-container">
-    <button id="muteBtn" class="mute-btn" type="button" aria-label="Toggle Sound">🔊 Sound: ON</button>
-    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div class="top-controls">
+      <button id="pauseBtn" class="control-btn" type="button">⏸ Pause</button>
+      <button id="restartBtn" class="control-btn" type="button">↻ Restart</button>
+      <button id="menuBtn" class="control-btn" type="button">☰ Menu</button>
+      <button id="muteBtn" class="control-btn" type="button" aria-label="Toggle Sound">🔊 Sound: ON</button>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+      <div id="mainMenu" class="menu-overlay">
+        <div class="menu-card">
+          <h1 class="menu-title">BEAT BREAKER</h1>
+          <p class="menu-subtitle">Hit the incoming shapes on the beat!</p>
+          <button id="startGameBtn" class="menu-btn primary" type="button">Start Game</button>
+          <div class="level-select">
+            <span class="level-label">Select Level:</span>
+            <div class="level-buttons">
+              <button class="menu-btn level-btn" data-level="1" type="button">Level 1: Rhythm Basics</button>
+              <button class="menu-btn level-btn" data-level="2" type="button">Level 2: Hazard Surge</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
   <script src="game.js"></script>
 </body>

@@ -3,6 +3,7 @@ const ctx = canvas.getContext('2d');
 
 const gameState = {
   isRunning: false,
+  isPaused: false,
   lastTime: 0,
 };
 
@@ -29,7 +30,7 @@ function findNearestObjectInRange(maxRange) {
 }
 
 function activateBeatBreaker() {
-  if (!gameState.isRunning || inputState.cooldown > 0) return;
+  if (!gameState.isRunning || gameState.isPaused || levelState.phase === 'menu' || inputState.cooldown > 0) return;
 
   inputState.cooldown = inputState.cooldownDuration;
 
@@ -108,6 +109,8 @@ function setupControls() {
       if (e.repeat || inputState.isSpaceDown) return;
       inputState.isSpaceDown = true;
       activateBeatBreaker();
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+      togglePause();
     }
   });
 
@@ -128,6 +131,37 @@ function setupControls() {
   if (muteBtn) {
     muteBtn.addEventListener('click', toggleMute);
   }
+
+  const pauseBtn = document.getElementById('pauseBtn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', togglePause);
+  }
+
+  const restartBtn = document.getElementById('restartBtn');
+  if (restartBtn) {
+    restartBtn.addEventListener('click', restartCurrentLevel);
+  }
+
+  const menuBtn = document.getElementById('menuBtn');
+  if (menuBtn) {
+    menuBtn.addEventListener('click', showMainMenu);
+  }
+
+  const startGameBtn = document.getElementById('startGameBtn');
+  if (startGameBtn) {
+    startGameBtn.addEventListener('click', () => {
+      initAudio();
+      startLevel(1);
+    });
+  }
+
+  document.querySelectorAll('.level-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      initAudio();
+      const lvl = Number(btn.dataset.level) || 1;
+      startLevel(lvl);
+    });
+  });
 }
 
 function init() {
@@ -381,12 +415,48 @@ const collisionStats = {
 
 const levelState = {
   level: 1,
-  phase: 'intro', // 'intro' | 'playing' | 'complete' | 'victory' | 'gameover'
+  phase: 'menu', // 'menu' | 'intro' | 'playing' | 'complete' | 'victory' | 'gameover'
   targetHits: 8,
   maxMissedBeats: 5,
 };
 
+function showMainMenu() {
+  gameState.isPaused = false;
+  levelState.phase = 'menu';
+  const menu = document.getElementById('mainMenu');
+  if (menu) menu.classList.remove('hidden');
+  updatePauseButton();
+}
+
+function hideMainMenu() {
+  const menu = document.getElementById('mainMenu');
+  if (menu) menu.classList.add('hidden');
+}
+
+function updatePauseButton() {
+  const pauseBtn = document.getElementById('pauseBtn');
+  if (pauseBtn) {
+    pauseBtn.textContent = gameState.isPaused ? '▶ Resume' : '⏸ Pause';
+  }
+}
+
+function togglePause() {
+  if (levelState.phase !== 'playing') return;
+  gameState.isPaused = !gameState.isPaused;
+  updatePauseButton();
+}
+
+function restartCurrentLevel() {
+  hideMainMenu();
+  gameState.isPaused = false;
+  updatePauseButton();
+  startLevel(levelState.level);
+}
+
 function startLevel(levelNumber) {
+  hideMainMenu();
+  gameState.isPaused = false;
+  updatePauseButton();
   const cfg = LEVEL_CONFIGS[levelNumber] || LEVEL_CONFIGS[1];
   levelState.level = levelNumber;
   levelState.targetHits = cfg.targetHits;
@@ -481,6 +551,8 @@ function updateIncomingObjects(deltaTime) {
 }
 
 function update(deltaTime) {
+  if (gameState.isPaused || levelState.phase === 'menu') return;
+
   if (inputState.cooldown > 0) {
     inputState.cooldown = Math.max(0, inputState.cooldown - deltaTime);
   }
@@ -826,6 +898,22 @@ function drawHitEffects() {
 }
 
 function drawLevelOverlay() {
+  if (levelState.phase === 'menu') return;
+
+  if (gameState.isPaused) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 11, 22, 0.75)';
+    ctx.fillRect(ARENA.padding, ARENA.padding, canvas.width - ARENA.padding * 2, canvas.height - ARENA.padding * 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '800 32px system-ui, sans-serif';
+    ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2 - 10);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px system-ui, sans-serif';
+    ctx.fillText('Press P, ESC, or Resume to continue', canvas.width / 2, canvas.height / 2 + 24);
+    ctx.restore();
+    return;
+  }
   if (levelState.phase === 'playing') {
     const hasTargetInRange = findNearestObjectInRange(ARENA.playerZoneRadius + 40) !== -1;
     const guidance = hasTargetInRange
