@@ -32,6 +32,17 @@ function activateBeatBreaker() {
   if (!gameState.isRunning || inputState.cooldown > 0) return;
 
   inputState.cooldown = inputState.cooldownDuration;
+
+  if (levelState.phase === 'intro') {
+    levelState.phase = 'playing';
+    return;
+  }
+
+  if (levelState.phase === 'complete') {
+    resetLevel1();
+    return;
+  }
+
   const distFromBeat = Math.min(beatEngine.beatProgress, 1 - beatEngine.beatProgress);
   const isPerfect = distFromBeat <= 0.15;
   const isGood = distFromBeat <= 0.3;
@@ -64,6 +75,10 @@ function activateBeatBreaker() {
 
     setPlayerState('hit', 0.2);
     triggerTimingFeedback(isPerfect ? 'PERFECT! +150' : 'GOOD! +100', isPerfect ? '#4ade80' : '#38bdf8');
+
+    if (collisionStats.destroyed >= levelState.targetHits) {
+      levelState.phase = 'complete';
+    }
   } else {
     setPlayerState('active', 0.18);
     triggerTimingFeedback(isPerfect ? 'ON BEAT' : 'GOOD', '#38bdf8');
@@ -235,7 +250,7 @@ const OBJECT_TYPES = [
 const incomingObjects = [];
 const spawnConfig = {
   beatsPerSpawn: 2,
-  speed: 140,
+  speed: 95,
 };
 
 function spawnIncomingObject() {
@@ -282,7 +297,24 @@ const collisionStats = {
 
 const levelState = {
   level: 1,
+  phase: 'intro', // 'intro' | 'playing' | 'complete'
+  targetHits: 8,
 };
+
+function resetLevel1() {
+  incomingObjects.length = 0;
+  beatEngine.elapsedTime = 0;
+  beatEngine.beatCount = 0;
+  beatEngine.beatProgress = 0;
+  beatEngine.justBeat = false;
+  collisionStats.destroyed = 0;
+  collisionStats.reachedPlayer = 0;
+  scoreState.score = 0;
+  scoreState.perfectHits = 0;
+  scoreState.goodHits = 0;
+  scoreState.missedBeats = 0;
+  levelState.phase = 'playing';
+}
 
 function formatTime(seconds) {
   const totalSeconds = Math.floor(seconds);
@@ -329,9 +361,11 @@ function update(deltaTime) {
   if (inputState.cooldown > 0) {
     inputState.cooldown = Math.max(0, inputState.cooldown - deltaTime);
   }
-  updateBeatEngine(deltaTime);
+  if (levelState.phase === 'playing') {
+    updateBeatEngine(deltaTime);
+    updateIncomingObjects(deltaTime);
+  }
   updatePlayer(deltaTime);
-  updateIncomingObjects(deltaTime);
 }
 
 const ARENA = {
@@ -628,6 +662,61 @@ function drawHUD() {
   ctx.restore();
 }
 
+function drawLevelOverlay() {
+  if (levelState.phase === 'playing') {
+    // Subtle bottom tutorial prompt during Level 1
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(
+      `Goal: ${collisionStats.destroyed} / ${levelState.targetHits} objects  •  Press SPACE or CLICK on the beat`,
+      canvas.width / 2,
+      canvas.height - ARENA.padding - 12
+    );
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 11, 22, 0.82)';
+  ctx.fillRect(ARENA.padding, ARENA.padding, canvas.width - ARENA.padding * 2, canvas.height - ARENA.padding * 2);
+
+  ctx.textAlign = 'center';
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  if (levelState.phase === 'intro') {
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '800 28px system-ui, sans-serif';
+    ctx.fillText('LEVEL 1: RHYTHM BASICS', cx, cy - 80);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '500 16px system-ui, sans-serif';
+    ctx.fillText('1. Watch the circular beat meter around the center.', cx, cy - 30);
+    ctx.fillText('2. Press SPACE or CLICK when the ring hits the beat.', cx, cy + 2);
+    ctx.fillText(`3. Destroy ${levelState.targetHits} slow objects to complete Level 1.`, cx, cy + 34);
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.fillText('Press SPACE or CLICK to Start', cx, cy + 90);
+  } else if (levelState.phase === 'complete') {
+    ctx.fillStyle = '#4ade80';
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillText('LEVEL 1 COMPLETE!', cx, cy - 60);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.fillText(`Score: ${scoreState.score}  |  Perfect: ${scoreState.perfectHits}  |  Missed: ${scoreState.missedBeats}`, cx, cy - 10);
+
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.fillText('Press SPACE or CLICK to Replay', cx, cy + 50);
+  }
+
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -638,6 +727,7 @@ function render() {
   drawIncomingObjects();
   drawPlayer();
   drawHUD();
+  drawLevelOverlay();
 }
 
 function gameLoop(timestamp) {
