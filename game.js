@@ -13,7 +13,7 @@ function init() {
 }
 
 function update(deltaTime) {
-  // Game logic updates will go here
+  updatePlayer(deltaTime);
 }
 
 const ARENA = {
@@ -23,6 +23,46 @@ const ARENA = {
   centerY: canvas.height / 2,
   playerZoneRadius: 72,
 };
+
+const PLAYER_STATES = {
+  idle: { color: '#22d3ee', core: '#e0f2fe', glow: 'rgba(34, 211, 238, 0.45)' },
+  active: { color: '#38bdf8', core: '#ffffff', glow: 'rgba(56, 189, 248, 0.7)' },
+  hit: { color: '#4ade80', core: '#dcfce7', glow: 'rgba(74, 222, 128, 0.75)' },
+  miss: { color: '#f43f5e', core: '#ffe4e6', glow: 'rgba(244, 63, 94, 0.75)' },
+};
+
+const player = {
+  x: ARENA.centerX,
+  y: ARENA.centerY,
+  baseRadius: 24,
+  radius: 24,
+  state: 'idle',
+  stateTimer: 0,
+  idleTime: 0,
+};
+
+function setPlayerState(state, duration = 0.2) {
+  if (!PLAYER_STATES[state]) return;
+  player.state = state;
+  player.stateTimer = state === 'idle' ? 0 : duration;
+}
+
+function updatePlayer(deltaTime) {
+  player.idleTime += deltaTime;
+
+  if (player.state !== 'idle') {
+    player.stateTimer -= deltaTime;
+    if (player.stateTimer <= 0) {
+      player.state = 'idle';
+      player.stateTimer = 0;
+    }
+  }
+
+  // Idle breathing pulse; active/hit states add a crisp beat pop
+  const idlePulse = Math.sin(player.idleTime * 4) * 2.5;
+  const stateBoost = player.state === 'hit' ? 5 : player.state === 'active' ? 3 : 0;
+  player.radius = player.baseRadius + idlePulse + stateBoost;
+}
 
 function drawBackground() {
   const bgGradient = ctx.createRadialGradient(
@@ -117,12 +157,40 @@ function drawCentralPlayerArea() {
   ctx.stroke();
 }
 
+function drawPlayer() {
+  const palette = PLAYER_STATES[player.state] || PLAYER_STATES.idle;
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Outer glow ring
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius + 6, 0, Math.PI * 2);
+  ctx.fillStyle = palette.glow;
+  ctx.fill();
+
+  // Main beat-breaker body
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  ctx.fillStyle = palette.color;
+  ctx.fill();
+
+  // Inner core
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = palette.core;
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   drawBackground();
   drawArenaBorders();
   drawCentralPlayerArea();
+  drawPlayer();
 }
 
 function gameLoop(timestamp) {
