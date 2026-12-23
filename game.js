@@ -12,8 +12,80 @@ function init() {
   requestAnimationFrame(gameLoop);
 }
 
+const OBJECT_TYPES = [
+  { shape: 'circle', color: '#22d3ee' },
+  { shape: 'square', color: '#ec4899' },
+  { shape: 'triangle', color: '#facc15' },
+  { shape: 'diamond', color: '#a855f7' },
+];
+
+const incomingObjects = [];
+const spawnConfig = {
+  interval: 1.1,
+  timer: 0,
+  speed: 140,
+};
+
+function spawnIncomingObject() {
+  const type = OBJECT_TYPES[Math.floor(Math.random() * OBJECT_TYPES.length)];
+  const pad = ARENA.padding;
+  const edge = Math.floor(Math.random() * 4);
+
+  let x = 0;
+  let y = 0;
+  if (edge === 0) {
+    x = pad + Math.random() * (canvas.width - pad * 2);
+    y = pad;
+  } else if (edge === 1) {
+    x = canvas.width - pad;
+    y = pad + Math.random() * (canvas.height - pad * 2);
+  } else if (edge === 2) {
+    x = pad + Math.random() * (canvas.width - pad * 2);
+    y = canvas.height - pad;
+  } else {
+    x = pad;
+    y = pad + Math.random() * (canvas.height - pad * 2);
+  }
+
+  const dx = player.x - x;
+  const dy = player.y - y;
+  const dist = Math.hypot(dx, dy) || 1;
+
+  incomingObjects.push({
+    x,
+    y,
+    vx: (dx / dist) * spawnConfig.speed,
+    vy: (dy / dist) * spawnConfig.speed,
+    size: 14,
+    shape: type.shape,
+    color: type.color,
+    rotation: 0,
+  });
+}
+
+function updateIncomingObjects(deltaTime) {
+  spawnConfig.timer += deltaTime;
+  if (spawnConfig.timer >= spawnConfig.interval) {
+    spawnConfig.timer -= spawnConfig.interval;
+    spawnIncomingObject();
+  }
+
+  for (let i = incomingObjects.length - 1; i >= 0; i--) {
+    const obj = incomingObjects[i];
+    obj.x += obj.vx * deltaTime;
+    obj.y += obj.vy * deltaTime;
+    obj.rotation += deltaTime * 2.5;
+
+    const distToPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
+    if (distToPlayer <= player.baseRadius) {
+      incomingObjects.splice(i, 1);
+    }
+  }
+}
+
 function update(deltaTime) {
   updatePlayer(deltaTime);
+  updateIncomingObjects(deltaTime);
 }
 
 const ARENA = {
@@ -184,12 +256,47 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawIncomingObjects() {
+  for (const obj of incomingObjects) {
+    ctx.save();
+    ctx.translate(obj.x, obj.y);
+    ctx.rotate(obj.rotation);
+    ctx.fillStyle = obj.color;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.5;
+
+    const s = obj.size;
+    ctx.beginPath();
+    if (obj.shape === 'circle') {
+      ctx.arc(0, 0, s * 0.75, 0, Math.PI * 2);
+    } else if (obj.shape === 'square') {
+      ctx.rect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
+    } else if (obj.shape === 'triangle') {
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.87, s * 0.6);
+      ctx.lineTo(-s * 0.87, s * 0.6);
+      ctx.closePath();
+    } else if (obj.shape === 'diamond') {
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.75, 0);
+      ctx.lineTo(0, s);
+      ctx.lineTo(-s * 0.75, 0);
+      ctx.closePath();
+    }
+
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   drawBackground();
   drawArenaBorders();
   drawCentralPlayerArea();
+  drawIncomingObjects();
   drawPlayer();
 }
 
