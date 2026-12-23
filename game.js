@@ -38,6 +38,7 @@ function activateBeatBreaker() {
 
   // Reject incorrect timing
   if (!isGood) {
+    scoreState.missedBeats += 1;
     setPlayerState('miss', 0.2);
     triggerTimingFeedback('MISS', '#f43f5e');
     return;
@@ -50,8 +51,17 @@ function activateBeatBreaker() {
   if (targetIndex !== -1) {
     incomingObjects.splice(targetIndex, 1);
     collisionStats.destroyed += 1;
+
+    if (isPerfect) {
+      scoreState.score += scoreState.basePoints + scoreState.perfectBonus;
+      scoreState.perfectHits += 1;
+    } else {
+      scoreState.score += scoreState.basePoints;
+      scoreState.goodHits += 1;
+    }
+
     setPlayerState('hit', 0.2);
-    triggerTimingFeedback(isPerfect ? 'PERFECT!' : 'GOOD!', isPerfect ? '#4ade80' : '#38bdf8');
+    triggerTimingFeedback(isPerfect ? 'PERFECT! +150' : 'GOOD! +100', isPerfect ? '#4ade80' : '#38bdf8');
   } else {
     setPlayerState('active', 0.18);
     triggerTimingFeedback(isPerfect ? 'ON BEAT' : 'GOOD', '#38bdf8');
@@ -185,6 +195,15 @@ const collisionStats = {
   reachedPlayer: 0,
 };
 
+const scoreState = {
+  score: 0,
+  perfectHits: 0,
+  goodHits: 0,
+  missedBeats: 0,
+  basePoints: 100,
+  perfectBonus: 50,
+};
+
 function checkCircleCollision(x1, y1, r1, x2, y2, r2) {
   return Math.hypot(x2 - x1, y2 - y1) <= r1 + r2;
 }
@@ -203,6 +222,7 @@ function updateIncomingObjects(deltaTime) {
     if (checkCircleCollision(player.x, player.y, player.baseRadius, obj.x, obj.y, obj.size * 0.75)) {
       incomingObjects.splice(i, 1);
       collisionStats.reachedPlayer += 1;
+      scoreState.missedBeats += 1;
       setPlayerState('miss', 0.2);
       triggerTimingFeedback('MISSED!', '#f43f5e');
     }
@@ -477,6 +497,19 @@ function drawBeatIndicator() {
   ctx.fillText(`BPM: ${beatEngine.bpm}  |  BEAT: ${beatEngine.beatCount}`, ARENA.padding + 12, ARENA.padding + 22);
 }
 
+function drawScoreHUD() {
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillText(`SCORE: ${scoreState.score}`, canvas.width - ARENA.padding - 12, ARENA.padding + 24);
+
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(`MISSED: ${scoreState.missedBeats}`, canvas.width - ARENA.padding - 12, ARENA.padding + 44);
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -486,6 +519,7 @@ function render() {
   drawBeatIndicator();
   drawIncomingObjects();
   drawPlayer();
+  drawScoreHUD();
 }
 
 function gameLoop(timestamp) {
