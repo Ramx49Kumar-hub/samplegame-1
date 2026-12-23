@@ -39,7 +39,8 @@ function activateBeatBreaker() {
   }
 
   if (levelState.phase === 'complete') {
-    resetLevel1();
+    const nextLevel = levelState.level === 1 ? 2 : 1;
+    startLevel(nextLevel);
     return;
   }
 
@@ -282,10 +283,27 @@ function updateHitEffects(deltaTime) {
   }
 }
 
-function spawnIncomingObject() {
+const LEVEL_CONFIGS = {
+  1: {
+    bpm: 110,
+    speed: 90,
+    beatsPerSpawn: 2,
+    targetHits: 8,
+    title: 'LEVEL 1: RHYTHM BASICS',
+  },
+  2: {
+    bpm: 128,
+    speed: 130,
+    beatsPerSpawn: 1,
+    targetHits: 14,
+    title: 'LEVEL 2: HAZARD SURGE',
+  },
+};
+
+function spawnIncomingObject(speedMultiplier = 1, forcedEdge = null) {
   const type = OBJECT_TYPES[Math.floor(Math.random() * OBJECT_TYPES.length)];
   const pad = ARENA.padding;
-  const edge = Math.floor(Math.random() * 4);
+  const edge = forcedEdge !== null ? forcedEdge : Math.floor(Math.random() * 4);
 
   let x = 0;
   let y = 0;
@@ -306,12 +324,13 @@ function spawnIncomingObject() {
   const dx = player.x - x;
   const dy = player.y - y;
   const dist = Math.hypot(dx, dy) || 1;
+  const speed = spawnConfig.speed * speedMultiplier;
 
   incomingObjects.push({
     x,
     y,
-    vx: (dx / dist) * spawnConfig.speed,
-    vy: (dy / dist) * spawnConfig.speed,
+    vx: (dx / dist) * speed,
+    vy: (dy / dist) * speed,
     size: 14,
     shape: type.shape,
     color: type.color,
@@ -330,8 +349,17 @@ const levelState = {
   targetHits: 8,
 };
 
-function resetLevel1() {
+function startLevel(levelNumber) {
+  const cfg = LEVEL_CONFIGS[levelNumber] || LEVEL_CONFIGS[1];
+  levelState.level = levelNumber;
+  levelState.targetHits = cfg.targetHits;
+  beatEngine.bpm = cfg.bpm;
+  beatEngine.beatInterval = 60 / cfg.bpm;
+  spawnConfig.speed = cfg.speed;
+  spawnConfig.beatsPerSpawn = cfg.beatsPerSpawn;
+
   incomingObjects.length = 0;
+  hitEffects.length = 0;
   beatEngine.elapsedTime = 0;
   beatEngine.beatCount = 0;
   beatEngine.beatProgress = 0;
@@ -366,8 +394,24 @@ function checkCircleCollision(x1, y1, r1, x2, y2, r2) {
 }
 
 function updateIncomingObjects(deltaTime) {
-  if (beatEngine.justBeat && beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
-    spawnIncomingObject();
+  if (beatEngine.justBeat) {
+    if (levelState.level === 1) {
+      if (beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
+        spawnIncomingObject(1);
+      }
+    } else {
+      // Level 2: alternating beat patterns, varying speeds, and competing opposite-edge hazards
+      const beatMod = beatEngine.beatCount % 4;
+      if (beatMod === 0) {
+        const edge = Math.floor(Math.random() * 4);
+        spawnIncomingObject(1.15, edge);
+        spawnIncomingObject(0.85, (edge + 2) % 4);
+      } else if (beatMod === 2) {
+        spawnIncomingObject(1.35);
+      } else if (beatMod === 3) {
+        spawnIncomingObject(0.9);
+      }
+    }
   }
 
   for (let i = incomingObjects.length - 1; i >= 0; i--) {
@@ -758,7 +802,7 @@ function drawLevelOverlay() {
 
     ctx.fillStyle = '#4ade80';
     ctx.font = '800 30px system-ui, sans-serif';
-    ctx.fillText('LEVEL 1 COMPLETE!', cx, cy - 70);
+    ctx.fillText(`LEVEL ${levelState.level} COMPLETE!`, cx, cy - 70);
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 20px system-ui, sans-serif';
@@ -770,7 +814,11 @@ function drawLevelOverlay() {
 
     ctx.fillStyle = '#22d3ee';
     ctx.font = '700 16px system-ui, sans-serif';
-    ctx.fillText('Press SPACE or CLICK to Replay', cx, cy + 62);
+    ctx.fillText(
+      levelState.level === 1 ? 'Press SPACE or CLICK for Level 2' : 'Press SPACE or CLICK to Replay',
+      cx,
+      cy + 62
+    );
   }
 
   ctx.restore();
