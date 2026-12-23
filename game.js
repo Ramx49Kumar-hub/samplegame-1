@@ -12,6 +12,28 @@ function init() {
   requestAnimationFrame(gameLoop);
 }
 
+const beatEngine = {
+  bpm: 120,
+  beatInterval: 60 / 120,
+  elapsedTime: 0,
+  beatCount: 0,
+  beatProgress: 0,
+  justBeat: false,
+};
+
+function updateBeatEngine(deltaTime) {
+  beatEngine.elapsedTime += deltaTime;
+  const totalBeats = beatEngine.elapsedTime / beatEngine.beatInterval;
+  const currentBeat = Math.floor(totalBeats);
+
+  beatEngine.justBeat = currentBeat > beatEngine.beatCount;
+  if (beatEngine.justBeat) {
+    beatEngine.beatCount = currentBeat;
+  }
+
+  beatEngine.beatProgress = totalBeats - currentBeat;
+}
+
 const OBJECT_TYPES = [
   { shape: 'circle', color: '#22d3ee' },
   { shape: 'square', color: '#ec4899' },
@@ -21,8 +43,7 @@ const OBJECT_TYPES = [
 
 const incomingObjects = [];
 const spawnConfig = {
-  interval: 1.1,
-  timer: 0,
+  beatsPerSpawn: 2,
   speed: 140,
 };
 
@@ -64,9 +85,7 @@ function spawnIncomingObject() {
 }
 
 function updateIncomingObjects(deltaTime) {
-  spawnConfig.timer += deltaTime;
-  if (spawnConfig.timer >= spawnConfig.interval) {
-    spawnConfig.timer -= spawnConfig.interval;
+  if (beatEngine.justBeat && beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
     spawnIncomingObject();
   }
 
@@ -84,6 +103,7 @@ function updateIncomingObjects(deltaTime) {
 }
 
 function update(deltaTime) {
+  updateBeatEngine(deltaTime);
   updatePlayer(deltaTime);
   updateIncomingObjects(deltaTime);
 }
@@ -290,12 +310,32 @@ function drawIncomingObjects() {
   }
 }
 
+function drawBeatIndicator() {
+  const { centerX, centerY, playerZoneRadius } = ARENA;
+  // Contracting ring that hits the player zone on the beat
+  const ringRadius = playerZoneRadius + (1 - beatEngine.beatProgress) * 48;
+  const alpha = 0.15 + (1 - beatEngine.beatProgress) * 0.55;
+
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Subtle BPM & beat counter in top-left of arena
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`BPM: ${beatEngine.bpm}  |  BEAT: ${beatEngine.beatCount}`, ARENA.padding + 12, ARENA.padding + 22);
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   drawBackground();
   drawArenaBorders();
   drawCentralPlayerArea();
+  drawBeatIndicator();
   drawIncomingObjects();
   drawPlayer();
 }
