@@ -252,10 +252,31 @@ const OBJECT_TYPES = [
 
 const incomingObjects = [];
 const hitEffects = [];
+const hazardWarnings = [];
+const RHYTHM_SEQUENCES = ['crossfire', 'spiral', 'burst'];
 const spawnConfig = {
   beatsPerSpawn: 2,
   speed: 90,
 };
+
+function spawnHazardWarning(x, y, color = '#f43f5e') {
+  hazardWarnings.push({
+    x,
+    y,
+    color,
+    duration: 0.4,
+    timer: 0.4,
+  });
+}
+
+function updateHazardWarnings(deltaTime) {
+  for (let i = hazardWarnings.length - 1; i >= 0; i--) {
+    hazardWarnings[i].timer -= deltaTime;
+    if (hazardWarnings[i].timer <= 0) {
+      hazardWarnings.splice(i, 1);
+    }
+  }
+}
 
 function spawnHitEffect(x, y, color) {
   hitEffects.push({
@@ -324,7 +345,10 @@ function spawnIncomingObject(speedMultiplier = 1, forcedEdge = null) {
   const dx = player.x - x;
   const dy = player.y - y;
   const dist = Math.hypot(dx, dy) || 1;
-  const speed = spawnConfig.speed * speedMultiplier;
+  const progressiveScale = 1 + (collisionStats.destroyed / Math.max(1, levelState.targetHits)) * 0.25;
+  const speed = spawnConfig.speed * speedMultiplier * progressiveScale;
+
+  spawnHazardWarning(x, y, type.color);
 
   incomingObjects.push({
     x,
@@ -360,6 +384,7 @@ function startLevel(levelNumber) {
 
   incomingObjects.length = 0;
   hitEffects.length = 0;
+  hazardWarnings.length = 0;
   beatEngine.elapsedTime = 0;
   beatEngine.beatCount = 0;
   beatEngine.beatProgress = 0;
@@ -400,16 +425,25 @@ function updateIncomingObjects(deltaTime) {
         spawnIncomingObject(1);
       }
     } else {
-      // Level 2: alternating beat patterns, varying speeds, and competing opposite-edge hazards
+      // Level 2+: cycle through different rhythm sequences & object patterns
+      const seq = RHYTHM_SEQUENCES[Math.floor(beatEngine.beatCount / 8) % RHYTHM_SEQUENCES.length];
       const beatMod = beatEngine.beatCount % 4;
-      if (beatMod === 0) {
-        const edge = Math.floor(Math.random() * 4);
-        spawnIncomingObject(1.15, edge);
-        spawnIncomingObject(0.85, (edge + 2) % 4);
-      } else if (beatMod === 2) {
-        spawnIncomingObject(1.35);
-      } else if (beatMod === 3) {
-        spawnIncomingObject(0.9);
+
+      if (seq === 'crossfire') {
+        if (beatMod === 0) {
+          const edge = Math.floor(Math.random() * 4);
+          spawnIncomingObject(1.15, edge);
+          spawnIncomingObject(0.85, (edge + 2) % 4);
+        } else if (beatMod === 2) {
+          spawnIncomingObject(1.3);
+        }
+      } else if (seq === 'spiral') {
+        const edge = beatEngine.beatCount % 4;
+        spawnIncomingObject(1.1, edge);
+      } else if (seq === 'burst') {
+        if (beatMod === 0 || beatMod === 1) {
+          spawnIncomingObject(1.25);
+        }
       }
     }
   }
@@ -439,6 +473,7 @@ function update(deltaTime) {
     updateIncomingObjects(deltaTime);
   }
   updateHitEffects(deltaTime);
+  updateHazardWarnings(deltaTime);
   updatePlayer(deltaTime);
 }
 
@@ -741,6 +776,26 @@ function drawHUD() {
   ctx.restore();
 }
 
+function drawHazardWarnings() {
+  for (const w of hazardWarnings) {
+    const alpha = w.timer / w.duration;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, 14 + (1 - alpha) * 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', w.x, w.y);
+    ctx.restore();
+  }
+}
+
 function drawHitEffects() {
   for (const fx of hitEffects) {
     ctx.save();
@@ -832,6 +887,7 @@ function render() {
   drawCentralPlayerArea();
   drawBeatIndicator();
   drawIncomingObjects();
+  drawHazardWarnings();
   drawHitEffects();
   drawPlayer();
   drawHUD();
