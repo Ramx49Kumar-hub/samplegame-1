@@ -6,9 +6,57 @@ const gameState = {
   lastTime: 0,
 };
 
+const inputState = {
+  isSpaceDown: false,
+  cooldown: 0,
+  cooldownDuration: 0.15,
+};
+
+function activateBeatBreaker() {
+  if (!gameState.isRunning || inputState.cooldown > 0) return;
+
+  inputState.cooldown = inputState.cooldownDuration;
+  const distFromBeat = Math.min(beatEngine.beatProgress, 1 - beatEngine.beatProgress);
+
+  if (distFromBeat <= 0.15) {
+    setPlayerState('hit', 0.2);
+    triggerTimingFeedback('PERFECT!', '#4ade80');
+  } else if (distFromBeat <= 0.3) {
+    setPlayerState('active', 0.18);
+    triggerTimingFeedback('GOOD', '#38bdf8');
+  } else {
+    setPlayerState('miss', 0.2);
+    triggerTimingFeedback('MISS', '#f43f5e');
+  }
+}
+
+function setupControls() {
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (e.repeat || inputState.isSpaceDown) return;
+      inputState.isSpaceDown = true;
+      activateBeatBreaker();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      inputState.isSpaceDown = false;
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      activateBeatBreaker();
+    }
+  });
+}
+
 function init() {
   gameState.isRunning = true;
   gameState.lastTime = performance.now();
+  setupControls();
   requestAnimationFrame(gameLoop);
 }
 
@@ -123,6 +171,9 @@ function updateIncomingObjects(deltaTime) {
 }
 
 function update(deltaTime) {
+  if (inputState.cooldown > 0) {
+    inputState.cooldown = Math.max(0, inputState.cooldown - deltaTime);
+  }
   updateBeatEngine(deltaTime);
   updatePlayer(deltaTime);
   updateIncomingObjects(deltaTime);
