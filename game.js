@@ -49,6 +49,7 @@ function activateBeatBreaker() {
 
   if (targetIndex !== -1) {
     incomingObjects.splice(targetIndex, 1);
+    collisionStats.destroyed += 1;
     setPlayerState('hit', 0.2);
     triggerTimingFeedback(isPerfect ? 'PERFECT!' : 'GOOD!', isPerfect ? '#4ade80' : '#38bdf8');
   } else {
@@ -179,6 +180,15 @@ function spawnIncomingObject() {
   });
 }
 
+const collisionStats = {
+  destroyed: 0,
+  reachedPlayer: 0,
+};
+
+function checkCircleCollision(x1, y1, r1, x2, y2, r2) {
+  return Math.hypot(x2 - x1, y2 - y1) <= r1 + r2;
+}
+
 function updateIncomingObjects(deltaTime) {
   if (beatEngine.justBeat && beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
     spawnIncomingObject();
@@ -190,9 +200,9 @@ function updateIncomingObjects(deltaTime) {
     obj.y += obj.vy * deltaTime;
     obj.rotation += deltaTime * 2.5;
 
-    const distToPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
-    if (distToPlayer <= player.baseRadius) {
+    if (checkCircleCollision(player.x, player.y, player.baseRadius, obj.x, obj.y, obj.size * 0.75)) {
       incomingObjects.splice(i, 1);
+      collisionStats.reachedPlayer += 1;
       setPlayerState('miss', 0.2);
       triggerTimingFeedback('MISSED!', '#f43f5e');
     }
