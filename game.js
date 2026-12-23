@@ -607,25 +607,26 @@ function updatePlayer(deltaTime) {
     }
   }
 
-  // Idle breathing pulse; active/hit states add a crisp beat pop
+  // Smoothly interpolate radius for fluid beat-pop animation
   const idlePulse = Math.sin(player.idleTime * 4) * 2.5;
-  const stateBoost = player.state === 'hit' ? 5 : player.state === 'active' ? 3 : 0;
-  player.radius = player.baseRadius + idlePulse + stateBoost;
+  const stateBoost = player.state === 'hit' ? 6 : player.state === 'active' ? 3.5 : 0;
+  const targetRadius = player.baseRadius + idlePulse + stateBoost;
+  player.radius += (targetRadius - player.radius) * Math.min(1, deltaTime * 18);
 }
 
-function drawBackground() {
-  const bgGradient = ctx.createRadialGradient(
-    ARENA.centerX,
-    ARENA.centerY,
-    40,
-    ARENA.centerX,
-    ARENA.centerY,
-    canvas.width * 0.7
-  );
-  bgGradient.addColorStop(0, '#131c36');
-  bgGradient.addColorStop(1, '#070b16');
+const cachedBgGradient = ctx.createRadialGradient(
+  ARENA.centerX,
+  ARENA.centerY,
+  40,
+  ARENA.centerX,
+  ARENA.centerY,
+  canvas.width * 0.7
+);
+cachedBgGradient.addColorStop(0, '#131c36');
+cachedBgGradient.addColorStop(1, '#070b16');
 
-  ctx.fillStyle = bgGradient;
+function drawBackground() {
+  ctx.fillStyle = cachedBgGradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Subtle rhythm beat-grid
@@ -741,8 +742,6 @@ function drawIncomingObjects() {
     ctx.translate(obj.x, obj.y);
     ctx.rotate(obj.rotation);
     ctx.scale(beatPulse, beatPulse);
-    ctx.shadowColor = obj.color;
-    ctx.shadowBlur = 10;
     ctx.fillStyle = obj.color;
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = 1.5;
@@ -1022,7 +1021,8 @@ function render() {
 function gameLoop(timestamp) {
   if (!gameState.isRunning) return;
 
-  const deltaTime = (timestamp - gameState.lastTime) / 1000;
+  // Clamp deltaTime to prevent huge jumps after tab-switching
+  const deltaTime = Math.min(0.05, (timestamp - gameState.lastTime) / 1000);
   gameState.lastTime = timestamp;
 
   update(deltaTime);

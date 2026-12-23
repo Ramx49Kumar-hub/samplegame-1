@@ -154,7 +154,9 @@ body {
   border-radius: 10px;
   box-shadow: 0 0 28px rgba(34, 211, 238, 0.2), inset 0 0 24px rgba(15, 23, 42, 0.9);
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  aspect-ratio: 4 / 3;
+  width: min(800px, 100%);
+  height: auto;
+  max-height: calc(100vh - 88px);
   object-fit: contain;
 }
