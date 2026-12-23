@@ -195,6 +195,17 @@ const collisionStats = {
   reachedPlayer: 0,
 };
 
+const levelState = {
+  level: 1,
+};
+
+function formatTime(seconds) {
+  const totalSeconds = Math.floor(seconds);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 const scoreState = {
   score: 0,
   perfectHits: 0,
@@ -489,24 +500,46 @@ function drawBeatIndicator() {
     ctx.fillText(timingFeedback.text, centerX, centerY - playerZoneRadius - 22 - progress * 12);
     ctx.restore();
   }
-
-  // Subtle BPM & beat counter in top-left of arena
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
-  ctx.font = '600 13px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(`BPM: ${beatEngine.bpm}  |  BEAT: ${beatEngine.beatCount}`, ARENA.padding + 12, ARENA.padding + 22);
 }
 
-function drawScoreHUD() {
+function drawHUD() {
+  const leftX = ARENA.padding + 14;
+  const rightX = canvas.width - ARENA.padding - 14;
+  const centerX = canvas.width / 2;
+  const topY = ARENA.padding + 24;
+
   ctx.save();
+
+  // Top-left: Level & BPM
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText(`LEVEL ${levelState.level}`, leftX, topY);
+
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.9)';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(`BPM: ${beatEngine.bpm}  |  BEAT: ${beatEngine.beatCount}`, leftX, topY + 20);
+
+  // Top-center: Timer & Remaining Objects
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText(`TIME: ${formatTime(beatEngine.elapsedTime)}`, centerX, topY);
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(`OBJECTS: ${incomingObjects.length}`, centerX, topY + 20);
+
+  // Top-right: Score & Missed
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 18px system-ui, sans-serif';
-  ctx.fillText(`SCORE: ${scoreState.score}`, canvas.width - ARENA.padding - 12, ARENA.padding + 24);
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText(`SCORE: ${scoreState.score}`, rightX, topY);
 
   ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
   ctx.font = '600 13px system-ui, sans-serif';
-  ctx.fillText(`MISSED: ${scoreState.missedBeats}`, canvas.width - ARENA.padding - 12, ARENA.padding + 44);
+  ctx.fillText(`MISSED: ${scoreState.missedBeats}`, rightX, topY + 20);
+
   ctx.restore();
 }
 
@@ -519,7 +552,7 @@ function render() {
   drawBeatIndicator();
   drawIncomingObjects();
   drawPlayer();
-  drawScoreHUD();
+  drawHUD();
 }
 
 function gameLoop(timestamp) {
