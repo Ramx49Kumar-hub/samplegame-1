@@ -21,6 +21,19 @@ const beatEngine = {
   justBeat: false,
 };
 
+const timingFeedback = {
+  text: '',
+  color: '#4ade80',
+  timer: 0,
+  duration: 0.45,
+};
+
+function triggerTimingFeedback(text, color = '#4ade80') {
+  timingFeedback.text = text;
+  timingFeedback.color = color;
+  timingFeedback.timer = timingFeedback.duration;
+}
+
 function updateBeatEngine(deltaTime) {
   beatEngine.elapsedTime += deltaTime;
   const totalBeats = beatEngine.elapsedTime / beatEngine.beatInterval;
@@ -29,9 +42,16 @@ function updateBeatEngine(deltaTime) {
   beatEngine.justBeat = currentBeat > beatEngine.beatCount;
   if (beatEngine.justBeat) {
     beatEngine.beatCount = currentBeat;
+    if (beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
+      triggerTimingFeedback('BEAT!', '#22d3ee');
+    }
   }
 
   beatEngine.beatProgress = totalBeats - currentBeat;
+
+  if (timingFeedback.timer > 0) {
+    timingFeedback.timer = Math.max(0, timingFeedback.timer - deltaTime);
+  }
 }
 
 const OBJECT_TYPES = [
@@ -312,15 +332,53 @@ function drawIncomingObjects() {
 
 function drawBeatIndicator() {
   const { centerX, centerY, playerZoneRadius } = ARENA;
+  const isNextMatchingBeat = (beatEngine.beatCount + 1) % spawnConfig.beatsPerSpawn === 0;
+  const pulse = Math.pow(1 - beatEngine.beatProgress, 2);
+  const meterRadius = playerZoneRadius + 10 + pulse * 4;
+
+  // Circular beat meter background track
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, meterRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Circular beat meter progress arc
+  const startAngle = -Math.PI / 2;
+  const endAngle = startAngle + beatEngine.beatProgress * Math.PI * 2;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, meterRadius, startAngle, endAngle);
+  ctx.strokeStyle = isNextMatchingBeat ? '#ec4899' : '#22d3ee';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Next matching beat marker at 12 o'clock
+  ctx.beginPath();
+  ctx.arc(centerX, centerY - meterRadius, isNextMatchingBeat ? 5.5 : 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = isNextMatchingBeat ? '#facc15' : '#94a3b8';
+  ctx.fill();
+
   // Contracting ring that hits the player zone on the beat
   const ringRadius = playerZoneRadius + (1 - beatEngine.beatProgress) * 48;
   const alpha = 0.15 + (1 - beatEngine.beatProgress) * 0.55;
-
   ctx.beginPath();
   ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
   ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Visual feedback for perfect timing
+  if (timingFeedback.timer > 0) {
+    const progress = 1 - timingFeedback.timer / timingFeedback.duration;
+    const feedbackAlpha = 1 - progress;
+    ctx.save();
+    ctx.globalAlpha = feedbackAlpha;
+    ctx.fillStyle = timingFeedback.color;
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(timingFeedback.text, centerX, centerY - playerZoneRadius - 22 - progress * 12);
+    ctx.restore();
+  }
 
   // Subtle BPM & beat counter in top-left of arena
   ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
