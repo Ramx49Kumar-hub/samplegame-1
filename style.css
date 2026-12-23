@@ -1,0 +1,36 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: radial-gradient(circle at center, #131b2e 0%, #070b14 100%);
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.game-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+}
+
+#gameCanvas {
+  background-color: #0b1020;
+  border: 2px solid #22d3ee;
+  border-radius: 10px;
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.2), inset 0 0 24px rgba(15, 23, 42, 0.9);
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
