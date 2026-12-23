@@ -55,9 +55,11 @@ function activateBeatBreaker() {
     if (isPerfect) {
       scoreState.score += scoreState.basePoints + scoreState.perfectBonus;
       scoreState.perfectHits += 1;
+      playPerfectHitSound();
     } else {
       scoreState.score += scoreState.basePoints;
       scoreState.goodHits += 1;
+      playDestroySound();
     }
 
     setPlayerState('hit', 0.2);
@@ -72,6 +74,7 @@ function setupControls() {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
       e.preventDefault();
+      initAudio();
       if (e.repeat || inputState.isSpaceDown) return;
       inputState.isSpaceDown = true;
       activateBeatBreaker();
@@ -86,9 +89,15 @@ function setupControls() {
 
   canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) {
+      initAudio();
       activateBeatBreaker();
     }
   });
+
+  const muteBtn = document.getElementById('muteBtn');
+  if (muteBtn) {
+    muteBtn.addEventListener('click', toggleMute);
+  }
 }
 
 function init() {
@@ -96,6 +105,80 @@ function init() {
   gameState.lastTime = performance.now();
   setupControls();
   requestAnimationFrame(gameLoop);
+}
+
+const audioSystem = {
+  ctx: null,
+  masterGain: null,
+  isMuted: false,
+};
+
+function initAudio() {
+  if (!audioSystem.ctx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    audioSystem.ctx = new AudioCtx();
+    audioSystem.masterGain = audioSystem.ctx.createGain();
+    audioSystem.masterGain.gain.value = audioSystem.isMuted ? 0 : 0.35;
+    audioSystem.masterGain.connect(audioSystem.ctx.destination);
+  }
+  if (audioSystem.ctx.state === 'suspended') {
+    audioSystem.ctx.resume();
+  }
+}
+
+function playTone(freq, duration, type = 'sine', volume = 0.3, endFreq = null) {
+  if (!audioSystem.ctx || audioSystem.isMuted) return;
+  const now = audioSystem.ctx.currentTime;
+  const osc = audioSystem.ctx.createOscillator();
+  const gain = audioSystem.ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq !== null) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+  }
+
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioSystem.masterGain);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playBeatSound() {
+  // Crisp beat click
+  playTone(150, 0.08, 'triangle', 0.25, 60);
+}
+
+function playBackgroundRhythm(beatCount) {
+  // 4-step bassline pattern synced to BPM
+  const bassNotes = [65.41, 65.41, 82.41, 73.42];
+  const note = bassNotes[beatCount % bassNotes.length];
+  playTone(note, 0.22, 'sawtooth', 0.14);
+}
+
+function playDestroySound() {
+  playTone(320, 0.12, 'square', 0.22, 120);
+}
+
+function playPerfectHitSound() {
+  playTone(587.33, 0.14, 'sine', 0.28);
+  setTimeout(() => playTone(880, 0.18, 'sine', 0.24), 45);
+}
+
+function toggleMute() {
+  initAudio();
+  audioSystem.isMuted = !audioSystem.isMuted;
+  if (audioSystem.masterGain) {
+    audioSystem.masterGain.gain.value = audioSystem.isMuted ? 0 : 0.35;
+  }
+  const muteBtn = document.getElementById('muteBtn');
+  if (muteBtn) {
+    muteBtn.textContent = audioSystem.isMuted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+  }
 }
 
 const beatEngine = {
@@ -128,6 +211,8 @@ function updateBeatEngine(deltaTime) {
   beatEngine.justBeat = currentBeat > beatEngine.beatCount;
   if (beatEngine.justBeat) {
     beatEngine.beatCount = currentBeat;
+    playBeatSound();
+    playBackgroundRhythm(beatEngine.beatCount);
     if (beatEngine.beatCount % spawnConfig.beatsPerSpawn === 0) {
       triggerTimingFeedback('BEAT!', '#22d3ee');
     }
