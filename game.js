@@ -39,8 +39,17 @@ function activateBeatBreaker() {
   }
 
   if (levelState.phase === 'complete') {
-    const nextLevel = levelState.level === 1 ? 2 : 1;
-    startLevel(nextLevel);
+    startLevel(2);
+    return;
+  }
+
+  if (levelState.phase === 'victory') {
+    startLevel(1);
+    return;
+  }
+
+  if (levelState.phase === 'gameover') {
+    startLevel(levelState.level);
     return;
   }
 
@@ -53,6 +62,9 @@ function activateBeatBreaker() {
     scoreState.missedBeats += 1;
     setPlayerState('miss', 0.2);
     triggerTimingFeedback('MISS', '#f43f5e');
+    if (scoreState.missedBeats >= levelState.maxMissedBeats) {
+      levelState.phase = 'gameover';
+    }
     return;
   }
 
@@ -80,7 +92,7 @@ function activateBeatBreaker() {
     triggerTimingFeedback(isPerfect ? 'PERFECT! +150' : 'GOOD! +100', isPerfect ? '#4ade80' : '#38bdf8');
 
     if (collisionStats.destroyed >= levelState.targetHits) {
-      levelState.phase = 'complete';
+      levelState.phase = levelState.level >= 2 ? 'victory' : 'complete';
     }
   } else {
     setPlayerState('active', 0.18);
@@ -369,8 +381,9 @@ const collisionStats = {
 
 const levelState = {
   level: 1,
-  phase: 'intro', // 'intro' | 'playing' | 'complete'
+  phase: 'intro', // 'intro' | 'playing' | 'complete' | 'victory' | 'gameover'
   targetHits: 8,
+  maxMissedBeats: 5,
 };
 
 function startLevel(levelNumber) {
@@ -460,6 +473,9 @@ function updateIncomingObjects(deltaTime) {
       scoreState.missedBeats += 1;
       setPlayerState('miss', 0.2);
       triggerTimingFeedback('MISSED!', '#f43f5e');
+      if (scoreState.missedBeats >= levelState.maxMissedBeats) {
+        levelState.phase = 'gameover';
+      }
     }
   }
 }
@@ -851,29 +867,50 @@ function drawLevelOverlay() {
     ctx.fillStyle = '#facc15';
     ctx.font = '700 16px system-ui, sans-serif';
     ctx.fillText('Press SPACE or CLICK to Start', cx, cy + 90);
-  } else if (levelState.phase === 'complete') {
+  } else if (levelState.phase === 'complete' || levelState.phase === 'victory' || levelState.phase === 'gameover') {
     const totalAttempts = scoreState.perfectHits + scoreState.goodHits + scoreState.missedBeats;
     const accuracy = totalAttempts > 0 ? Math.round(((scoreState.perfectHits + scoreState.goodHits) / totalAttempts) * 100) : 100;
 
-    ctx.fillStyle = '#4ade80';
-    ctx.font = '800 30px system-ui, sans-serif';
-    ctx.fillText(`LEVEL ${levelState.level} COMPLETE!`, cx, cy - 70);
+    if (levelState.phase === 'victory') {
+      ctx.fillStyle = '#facc15';
+      ctx.font = '800 34px system-ui, sans-serif';
+      ctx.fillText('VICTORY!', cx, cy - 82);
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText('You mastered the Beat Breaker!', cx, cy - 52);
+    } else if (levelState.phase === 'gameover') {
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = '800 34px system-ui, sans-serif';
+      ctx.fillText('GAME OVER', cx, cy - 82);
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText(`Too many missed beats (${scoreState.missedBeats}/${levelState.maxMissedBeats})`, cx, cy - 52);
+    } else {
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '800 30px system-ui, sans-serif';
+      ctx.fillText(`LEVEL ${levelState.level} COMPLETE!`, cx, cy - 82);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText('Great rhythm! Get ready for Hazard Surge.', cx, cy - 52);
+    }
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 20px system-ui, sans-serif';
-    ctx.fillText(`Final Score: ${scoreState.score}`, cx, cy - 28);
+    ctx.fillText(`Final Score: ${scoreState.score}`, cx, cy - 12);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '500 15px system-ui, sans-serif';
-    ctx.fillText(`Accuracy: ${accuracy}%  •  Perfect: ${scoreState.perfectHits}  •  Good: ${scoreState.goodHits}  •  Missed: ${scoreState.missedBeats}`, cx, cy + 6);
+    ctx.fillText(`Accuracy: ${accuracy}%  •  Perfect: ${scoreState.perfectHits}  •  Good: ${scoreState.goodHits}  •  Missed: ${scoreState.missedBeats}`, cx, cy + 20);
 
     ctx.fillStyle = '#22d3ee';
     ctx.font = '700 16px system-ui, sans-serif';
-    ctx.fillText(
-      levelState.level === 1 ? 'Press SPACE or CLICK for Level 2' : 'Press SPACE or CLICK to Replay',
-      cx,
-      cy + 62
-    );
+    const prompt =
+      levelState.phase === 'complete'
+        ? 'Press SPACE or CLICK for Level 2'
+        : levelState.phase === 'victory'
+          ? 'Press SPACE or CLICK to Play Again'
+          : 'Press SPACE or CLICK to Retry Level';
+    ctx.fillText(prompt, cx, cy + 72);
   }
 
   ctx.restore();
